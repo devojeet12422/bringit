@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BringIt — Le Aana</title>
+<style>body{font-family:system-ui;margin:0;background:linear-gradient(135deg,#4f46e5,#ec4899);min-height:100vh;color:#111}.wrap{max-width:640px;margin:auto;padding:20px}.card{background:#fff;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 10px 30px #0003}h1{color:#fff}button{background:#4f46e5;color:#fff;border:0;padding:12px 18px;border-radius:12px;cursor:pointer}input,select{padding:12px;border:1px solid #ccc;border-radius:12px;width:100%;box-sizing:border-box;margin:6px 0}.alert{background:#fef3c7;border:2px solid #f59e0b}.done{opacity:.6;text-decoration:line-through}img{max-width:120px;border-radius:10px}</style></head>
+<body><div class="wrap"><h1>🛍️ BringIt</h1>
+<select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select>
+<div class="card"><h2 id="t-add">Partner: add an item to bring home</h2>
+<input id="partner" placeholder="Your name (e.g. Priya)"><input id="item" placeholder="Item (e.g. Milk, 1 litre)">
+<button id="addBtn">Add item</button></div>
+<div class="card"><h2 id="t-home">Home location</h2><p id="homeStatus">Not set</p>
+<button id="setHome">📍 Set current location as home</button>
+<button id="watch">Start reminders</button><p id="dist"></p></div>
+<div id="alertBox"></div>
+<div class="card"><h2 id="t-list">Items to bring</h2><div id="list"></div></div>
+<div class="card"><p id="t-note">Reminders run while this app is open. A native app with background reminders is the next step.</p>
+<p><a href="#" id="feedback">Tell us what we can change in the app so it can meet your expectations</a></p></div>
+</div><script>
+const T={en:{add:"Partner: add an item to bring home",home:"Home location",list:"Items to bring",note:"Reminders run while this app is open. A native app with background reminders is the next step.",near:"You are near home! Don't forget:",proof:"Upload photo proof to stop reminder"},
+hi:{add:"पार्टनर: घर लाने के लिए सामान जोड़ें",home:"घर का स्थान",list:"लाने वाला सामान",note:"रिमाइंडर ऐप खुला रहने पर चलते हैं।",near:"आप घर के पास हैं! भूलना मत:",proof:"रिमाइंडर बंद करने के लिए फोटो डालें"},
+hinglish:{add:"Partner: ghar laane ke liye item add karo",home:"Ghar ki location",list:"Laane wala saaman",note:"Reminder app khula rehne par chalega.",near:"Ghar ke paas ho! Bhoolna mat:",proof:"Reminder band karne ke liye photo daalo"}};
+let lang=localStorage.getItem('bringit-lang')||'en';langEl=document.getElementById('lang');langEl.value=lang;
+let items=JSON.parse(localStorage.getItem('bringit-items')||'[]');
+let home=JSON.parse(localStorage.getItem('bringit-home')||'null');
+function save(){localStorage.setItem('bringit-items',JSON.stringify(items));localStorage.setItem('bringit-home',JSON.stringify(home));}
+function render(){const t=T[lang];document.getElementById('t-add').textContent=t.add;document.getElementById('t-home').textContent=t.home;document.getElementById('t-list').textContent=t.list;document.getElementById('t-note').textContent=t.note;
+document.getElementById('homeStatus').textContent=home?home.lat.toFixed(5)+', '+home.lng.toFixed(5):'Not set';
+document.getElementById('list').innerHTML=items.map((x,i)=>`<div class="${x.done?'done':''}"><b>${x.item}</b> — ${x.partner} ${x.done?'✅':`<br><label>${t.proof}<input type="file" accept="image/*" onchange="proof(${i},this)"></label>`} ${x.photo?`<br><img src="${x.photo}">`:''}</div><hr>`).join('')||'No items yet.';}
+window.proof=(i,input)=>{const f=input.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{items[i].done=true;items[i].photo=r.result;save();render();document.getElementById('alertBox').innerHTML='';};r.readAsDataURL(f);};
+document.getElementById('addBtn').onclick=()=>{const p=document.getElementById('partner').value.trim(),it=document.getElementById('item').value.trim();if(!p||!it){alert('Enter name and item');return;}items.push({partner:p,item:it,done:false});save();render();};
+document.getElementById('setHome').onclick=()=>navigator.geolocation.getCurrentPosition(p=>{home={lat:p.coords.latitude,lng:p.coords.longitude};save();render();},e=>alert(e.message));
+function distKm(a,b){const R=6371,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;const s=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;return 2*R*Math.asin(Math.sqrt(s));}
+document.getElementById('watch').onclick=()=>{if(!home){alert('Set home first');return;}if('Notification'in window)Notification.requestPermission();
+navigator.geolocation.watchPosition(p=>{const d=distKm({lat:p.coords.latitude,lng:p.coords.longitude},home);document.getElementById('dist').textContent='Distance from home: '+d.toFixed(2)+' km';
+const pending=items.filter(x=>!x.done);
+if(d<=1&&pending.length){const msg=T[lang].near+' '+pending.map(x=>x.item).join(', ');document.getElementById('alertBox').innerHTML=`<div class="card alert">🔔 ${msg}</div>`;
+if('Notification'in window&&Notification.permission==='granted')new Notification('BringIt',{body:msg});}
+},e=>alert(e.message),{enableHighAccuracy:true});};
+langEl.onchange=()=>{lang=langEl.value;localStorage.setItem('bringit-lang',lang);render();};
+render();
+</script></body></html>
